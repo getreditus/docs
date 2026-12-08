@@ -70,6 +70,12 @@
             ]
           },
           {
+            "group": "Recruit",
+            "pages": [
+              "recruit/mcp-server"
+            ]
+          },
+          {
             "group": "Webhooks",
             "pages": [
               "webhooks/get_started",
@@ -265,6 +271,57 @@
             "group": "Sub IDs",
             "pages": [
               "affiliates-api/v1/affiliate_sub_ids/index"
+            ]
+          }
+        ]
+      },
+      {
+        "tab": "Recruit API",
+        "groups": [
+          {
+            "group": "Recruit API",
+            "pages": [
+              "recruit-api/introduction",
+              "recruit-api/authentication",
+              "recruit-api/rate-limits",
+              "recruit-api/safety"
+            ]
+          },
+          {
+            "group": "Recipes",
+            "pages": [
+              "recruit-api/recipes/scheduled-claim",
+              "recruit-api/recipes/claude-session",
+              "recruit-api/recipes/reply-write-back"
+            ]
+          },
+          {
+            "group": "Token",
+            "pages": [
+              "recruit-api/v1/token/show"
+            ]
+          },
+          {
+            "group": "Markets",
+            "pages": [
+              "recruit-api/v1/profiles/index"
+            ]
+          },
+          {
+            "group": "Leads",
+            "pages": [
+              "recruit-api/v1/leads/index",
+              "recruit-api/v1/leads/show",
+              "recruit-api/v1/leads/claim"
+            ]
+          },
+          {
+            "group": "Pipeline",
+            "pages": [
+              "recruit-api/v1/collaborations/index",
+              "recruit-api/v1/collaborations/update",
+              "recruit-api/v1/collaborations/upsert_by_domain",
+              "recruit-api/v1/collaborations/destroy"
             ]
           }
         ]

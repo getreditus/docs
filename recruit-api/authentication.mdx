@@ -1,0 +1,40 @@
+---
+title: 'Authentication'
+description: 'Recruit API - Tokens'
+---
+
+The Recruit API and the [Recruit MCP server](/recruit/mcp-server) use **Recruit tokens**, sent as a Bearer header:
+
+```bash
+curl https://api.getreditus.com/api/v1/recruit/token \
+  -H "Authorization: Bearer rdr_your_token_here"
+```
+
+Recruit tokens are separate from your account's API key. A Recruit token works only on the Recruit API and MCP server, and your account's API key does not work there.
+
+## Creating a token
+
+In the Reditus app, go to **Settings → API → Recruit API** and click **Create token**. Your plan needs Recruit and API access; every paid plan has API access, and so does an active trial.
+
+The token starts with `rdr_` and is shown once. Store it in your tool's credential store, not in a workflow you share or a repository.
+
+## Access
+
+| Access | Allows |
+|---|---|
+| `read` | Every `GET`: markets, leads, your pipeline |
+| `write` | Everything, reads included: claim leads, change and release pipeline leads |
+
+A `read` token gets `403` on any `POST`, `PUT` or `DELETE`, with `details.required_scope: "write"`.
+
+Use one token per tool (one for n8n, one for Claude). The pipeline records which token made each change, and you can revoke one without stopping the others.
+
+## Revoking
+
+Revoke a token in the same place. It gets `401` on its next request. Leads it claimed stay in your pipeline.
+
+If your account loses Recruit or API access, for example when a trial ends without a plan, its tokens get `403`.
+
+## Checking a token
+
+`GET /token` returns the token's name, access and account, never the token itself. Use it as a credential test in n8n, Make or Zapier. See [Get token](/recruit-api/v1/token/show).

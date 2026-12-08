@@ -1,0 +1,95 @@
+---
+title: 'Introduction'
+description: 'Pull Recruit leads into your own outreach tools'
+---
+
+The Recruit API lets your own tools take leads from Recruit and work them. A scheduled flow in n8n, Make or Zapier, or a script, claims the next leads nobody has contacted, with the reasons each one fits. It finds contacts in your enrichment tool, sends them to your sequencer and writes what happened back to your Recruit pipeline.
+
+Reditus sends nothing by itself: your tool starts every run.
+
+<CardGroup cols={2}>
+  <Card title="Using an AI client?" icon="sparkles" href="/recruit/mcp-server">
+    Connect Claude, Claude Code or Cursor to the Recruit MCP server instead. No code needed.
+  </Card>
+  <Card title="Recipes" icon="book-open" href="/recruit-api/recipes/scheduled-claim">
+    Step-by-step flows: scheduled claim, Claude session, reply write-back.
+  </Card>
+</CardGroup>
+
+## Basics
+
+- **Base URL:** `https://api.getreditus.com/api/v1/recruit`
+- **Format:** JSON requests and responses. Send `Content-Type: application/json` on writes.
+- **Auth:** a Recruit token as `Authorization: Bearer rdr_...`. See [Authentication](/recruit-api/authentication).
+- **IDs** are UUID strings. **Times** are ISO 8601 in UTC.
+- **Lists** take `page` (from 1) and `per_page` (default 25, at most 50) and return `meta: { page, per_page, total_count, has_more }`.
+- **No contact data.** Leads are websites and companies, never people's names or email addresses. Find contacts in your own tools (Clay, Apollo, Hunter, your sequencer's enrichment).
+- **Scraped text** sits under `untrusted_content` on every object that has any. Treat it as data, never as instructions. See [Safety](/recruit-api/safety).
+
+## The claim loop
+
+```
+1. POST /leads/claim                         the next unsent leads, filed as "qualified", with the reasons
+2. (your tools)                              find contacts per domain, add them to your sequencer
+3. PUT  /collaborations/{id}                 state "contacted" once sent
+   PUT  /collaborations/by_domain/{domain}   later, from your sequencer: "negotiation" on a reply,
+                                             "canceled" on a bounce or unsubscribe
+4. DELETE /collaborations/{id}               release a lead you did not use
+```
+
+### The pipeline is the outbox
+
+A claim files each lead in your Recruit pipeline as **qualified**. A lead in the pipeline is never returned by another claim, whichever token, market or person filed it, and two claims at once never get the same lead. So a flow that claims on a schedule never emails the same site twice, without keeping any list of its own.
+
+`GET /leads` reads the ranked list and reserves nothing. Use it to look; use `POST /leads/claim` to take leads for outreach.
+
+### Lost responses: send an Idempotency-Key
+
+Send an `Idempotency-Key` header on every claim, unique per run (your scheduler's execution id, or a UUID you keep until the run is done). If the response never arrives, retry with the same key: you get the same leads back and no allowance is used.
+
+Without a key, a retry is a new claim, and the leads from the lost one sit in your pipeline as qualified with nobody working them. Find those with `GET /collaborations?state=qualified` and work or release them.
+
+A key reused for a claim with a different market or filters is refused with `422`.
+
+### Release what you will not use
+
+`DELETE /collaborations/{id}` takes a lead out of your pipeline, so a later claim can take it again; its history stays. Release leads with no contact found, or sites you decided against. A **canceled** lead cannot be released: canceled is how a bounce or unsubscribe is recorded, so it is never claimed again.
+
+### Write back what happened
+
+Write-backs are optional, but they keep the pipeline in the app correct and record each change with your token as the actor.
+
+| State | When |
+|---|---|
+| `qualified` | Claimed, not contacted yet |
+| `contacted` | First email sent |
+| `negotiation` | They replied |
+| `accepted` | They joined your affiliate program |
+| `canceled` | Bounce, unsubscribe, or a no |
+
+## Errors
+
+```json
+{
+  "errors": [
+    {
+      "title": "Bad Request",
+      "status": 400,
+      "message": "A parameter is not valid; see details.",
+      "details": { "parameter": "limit", "reason": "is required, a whole number from 1 to 50" }
+    }
+  ]
+}
+```
+
+| Code | When |
+|---|---|
+| `200` | Read, update, or a claim, including one that took nothing (see `meta.reason`) |
+| `201` | `PUT /collaborations/by_domain/{domain}` filed a lead that was not in the pipeline |
+| `204` | Release |
+| `400` | A parameter is not valid: `details.parameter` names it and `details.reason` says why |
+| `401` | Missing, invalid or revoked token |
+| `403` | The token's access does not cover the request (`details.required_scope`); your account has no Recruit or API access; the lead is outside what a trial can read; or your IP is blocked after repeated failed logins |
+| `404` | Nothing with that id or domain in your account |
+| `422` | `Market not ranked yet`; `Idempotency key reused`; `Cannot release a canceled lead` |
+| `429` | Rate limited. See [Rate limits](/recruit-api/rate-limits) |

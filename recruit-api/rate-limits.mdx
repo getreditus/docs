@@ -1,0 +1,46 @@
+---
+title: 'Rate Limits'
+description: 'Recruit API - Rate limits and the daily allowance'
+---
+
+## Rate limits
+
+| Limit | Applies to |
+|---|---|
+| **300 requests every 5 minutes, per token** | Every request with a token, Recruit API and MCP server together |
+| 60 requests every 5 minutes, per IP | Requests without a token |
+| Blocked for 15 minutes | An IP that fails authentication 20 times within 5 minutes |
+
+Limits are per token, so customers on the same hosted tool (Zapier, n8n cloud, Claude) do not slow each other down.
+
+A rate-limited request gets `429` with a `Retry-After` header in seconds:
+
+```json
+{ "success": false, "errors": ["Too many attempts. Please try again in 2 minutes."] }
+```
+
+A blocked IP gets `403` with a plain-text body until the block ends. Fix the token before retrying.
+
+## Daily allowance
+
+You can claim up to **100 leads a day** per account, across all your tokens, markets, the API and the MCP server.
+
+- It counts leads, not calls: one claim of 50 uses 50.
+- It resets at 00:00 UTC.
+- A retried claim with the same `Idempotency-Key` uses no allowance.
+- Releasing a lead does not give the allowance back.
+- Reading leads and updating your pipeline are not counted.
+
+Every claim response shows where the day stands:
+
+```json
+"meta": {
+  "claimed": 10,
+  "reason": null,
+  "daily_limit": 100,
+  "claimed_today": 30,
+  "remaining_today": 70
+}
+```
+
+When the allowance runs out, a claim returns `200` with the leads it could take and `meta.reason: "daily_limit_reached"`. It is not an error: try again tomorrow. To change your allowance, contact support.
