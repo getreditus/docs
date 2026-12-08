@@ -256,6 +256,12 @@
             ]
           },
           {
+            "group": "Programs",
+            "pages": [
+              "affiliates-api/v1/affiliate_programs/index"
+            ]
+          },
+          {
             "group": "Referrals",
             "pages": [
               "affiliates-api/v1/affiliate_referrals/index"

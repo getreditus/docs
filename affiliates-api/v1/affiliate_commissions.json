@@ -1,7 +1,7 @@
 {
   "openapi": "3.1.0",
   "info": {
-    "title": "Reditus API - Asd",
+    "title": "Reditus API - Commissions",
     "description": "API specification for listing commissions in Reditus.",
     "version": "1.0.0"
   },
@@ -14,7 +14,7 @@
     "/v1/affiliate/commissions": {
       "get": {
         "summary": "List Commissions",
-        "description": "Retrieve a paginated list of commissions. This is an endpoint from the Affiliates API. You will need an affiliate account and its token in order to use this endpoint.",
+        "description": "Retrieve a paginated list of commissions. This is an endpoint from the Affiliates API. You will need an affiliate account and its token in order to use this endpoint. Includes commissions from referrals, campaign bounties and one-off commissions; the source attribute tells them apart.",
         "parameters": [
           {
             "name": "state_eq",
@@ -30,6 +30,14 @@
             "schema": {
               "type": "string",
               "description": "Filter by sub ID (referral sub_id)"
+            }
+          },
+          {
+            "name": "program_id_eq",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "description": "Filter by partner program. Use a program id from the List Programs endpoint, or the program_id of a commission"
             }
           },
           {
@@ -61,7 +69,7 @@
             "in": "query",
             "schema": {
               "type": "string",
-              "description": "State set at before (e.g. \"2021-12-24%2012:47:45%20+0200\")"
+              "description": "State set at after (e.g. \"2021-12-24%2012:47:45%20+0200\")"
             }
           },
           {
@@ -133,13 +141,37 @@
           "attributes": {
             "type": "object",
             "properties": {
+              "program_id": {
+                "type": "string",
+                "description": "Id of the partner program the commission belongs to. Matches the id returned by the List Programs endpoint"
+              },
+              "program_name": {
+                "type": "string",
+                "description": "Name of the company that runs the partner program"
+              },
               "state": { "type": "string" },
               "amount": {
                 "type": "integer",
                 "description": "Amount in cents (e.g., 1000 = $10.00)"
               },
               "currency": { "type": "string" },
-              "sub_id": { "type": "string" },
+              "source": {
+                "type": "string",
+                "enum": ["referral", "campaign", "one_off"],
+                "description": "Where the commission came from: a referral's payment, a campaign bounty, or a one-off commission added by the company"
+              },
+              "referral_id": {
+                "type": ["string", "null"],
+                "description": "Id of the referral that generated the commission. Null for campaign and one-off commissions"
+              },
+              "campaign_title": {
+                "type": ["string", "null"],
+                "description": "Title of the campaign. Null unless source is campaign"
+              },
+              "sub_id": {
+                "type": ["string", "null"],
+                "description": "Sub ID of the referral. Null for campaign and one-off commissions"
+              },
               "state_set_at": { "type": "integer" },
               "created_at": { "type": "integer" },
               "updated_at": { "type": "integer" }

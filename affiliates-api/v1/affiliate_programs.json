@@ -1,0 +1,127 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Reditus API - Programs",
+    "description": "API specification for listing the partner programs of an affiliate in Reditus.",
+    "version": "1.0.0"
+  },
+  "servers": [
+    {
+      "url": "https://api.getreditus.com/api"
+    }
+  ],
+  "paths": {
+    "/v1/affiliate/programs": {
+      "get": {
+        "summary": "List Programs",
+        "description": "Retrieve a paginated list of the partner programs the affiliate has joined or applied to. This is an endpoint from the Affiliates API. You will need an affiliate account and its token in order to use this endpoint. The id of each program is the program_id returned on referrals and commissions, and accepted by their program_id_eq filter.",
+        "parameters": [
+          {
+            "name": "state_eq",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "description": "Filter by partnership state (pending accepted declined terminated)"
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "schema": { "type": "integer", "description": "Page number" }
+          },
+          {
+            "name": "per_page",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "maximum": 50,
+              "description": "Records to be displayed per page"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProgramListResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [{ "BearerAuth": [] }]
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "ProgramListResponse": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/Program" }
+          },
+          "meta": {
+            "type": "object",
+            "properties": {
+              "pagination": {
+                "type": "object",
+                "properties": {
+                  "page": { "type": "integer" },
+                  "per_page": { "type": "integer" },
+                  "has_more": { "type": "boolean" }
+                }
+              }
+            }
+          }
+        }
+      },
+      "Program": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "Program id. Matches program_id on referrals and commissions"
+          },
+          "type": { "type": "string" },
+          "attributes": {
+            "type": "object",
+            "properties": {
+              "name": {
+                "type": "string",
+                "description": "Name of the company that runs the partner program"
+              },
+              "state": {
+                "type": "string",
+                "description": "State of the affiliate's partnership with the program (pending accepted declined terminated)"
+              },
+              "commission_percentage": {
+                "type": "integer",
+                "description": "Commission percentage of the affiliate's tier in the program"
+              },
+              "commission_length_in_months": {
+                "type": ["integer", "null"],
+                "description": "How many months a referral earns commissions for. Not used when is_lifetime is true"
+              },
+              "is_lifetime": {
+                "type": "boolean",
+                "description": "Whether referrals earn commissions for their whole lifetime"
+              },
+              "state_set_at": { "type": ["integer", "null"] },
+              "created_at": { "type": "integer" }
+            }
+          }
+        }
+      }
+    },
+    "securitySchemes": {
+      "BearerAuth": {
+        "type": "http",
+        "scheme": "bearer"
+      }
+    }
+  }
+}
