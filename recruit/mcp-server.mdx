@@ -1,0 +1,214 @@
+---
+title: "Recruit MCP server"
+description: "Work your Recruit leads from Claude, Cursor or another AI client"
+---
+
+The Recruit MCP server connects your AI client to Recruit. Once it is connected, you can ask the AI things like "show me today's best leads" or "claim 10 leads and draft a first line for each", and it reads your markets, takes leads for outreach and updates your pipeline for you.
+
+The AI works with the same leads, scores and pipeline you see in the Reditus app. Leads it takes appear in your Recruit pipeline as **Claimed via MCP by &lt;token name&gt;**.
+
+<Note>
+Recruit gives the AI websites and the reasons they fit, never people's names or email addresses. You find contacts in your own tools (Apollo, Hunter, Clay, your sequencer) and send the emails yourself.
+</Note>
+
+If you want to call Recruit from a script or a scheduler such as n8n, Make or Zapier instead, see the [Recruit API](/recruit-api/introduction).
+
+## What you need
+
+- A Reditus plan with Recruit and API access. Every paid plan has API access, and so does an active trial.
+- At least one Recruit market with a ranked list. If your market was just created, wait until the Recruit page shows leads.
+- An AI client that can connect to a remote MCP server with a request header: Claude (desktop app or claude.ai), Claude Code or Cursor.
+
+## 1. Create a token
+
+<Steps>
+  <Step title="Open the Recruit API settings">
+    In the Reditus app, go to **Settings → API** and scroll to **Recruit API**.
+  </Step>
+  <Step title="Create a token">
+    Click **Create token**, name it after the client you will use (for example "Claude"), and choose its access:
+
+    | Access | The AI can |
+    |---|---|
+    | **Read** | List your markets, search leads, read why a lead fits, read your pipeline |
+    | **Read and write** | All of the above, plus claim leads (file them in your pipeline) and change their state |
+
+    Choose **Read** if you only want to explore leads. Choose **Read and write** if you want the AI to claim leads and mark them contacted.
+  </Step>
+  <Step title="Copy the token">
+    The token starts with `rdr_` and is shown once. Copy it now; if you lose it, revoke it and create another.
+  </Step>
+  <Step title="Copy the server URL">
+    The same section shows the MCP server URL:
+
+    ```
+    https://api.getreditus.com/mcp/recruit
+    ```
+  </Step>
+</Steps>
+
+<Warning>
+Treat the token like a password. Anyone who has it can read your leads and, with write access, change your pipeline. Do not paste it into a chat with the AI; put it only in the client's connection settings below.
+</Warning>
+
+## 2. Connect your AI client
+
+The server takes the token as an `Authorization` header with the value `Bearer rdr_...` (the word Bearer, a space, then your token).
+
+<Tabs>
+  <Tab title="Claude">
+    In Claude (desktop app or claude.ai), go to **Settings → Connectors → Add custom connector**.
+
+    1. **Name:** Reditus Recruit
+    2. **Remote MCP server URL:** `https://api.getreditus.com/mcp/recruit`
+    3. Under the request header or authentication options, add the header `Authorization`. If the dialog offers **Authorization: Bearer** as the type, paste only the token. If it asks for the full value, enter `Bearer rdr_...`.
+    4. Click **Add**, then turn the connector on for a conversation from the **+** menu.
+
+    Request headers on custom connectors are in beta and are not offered to every account yet. If your dialog has no header option, connect the desktop app through `mcp-remote` instead. It needs [Node.js](https://nodejs.org) installed. Open **Settings → Developer → Edit Config** and add:
+
+    ```json claude_desktop_config.json
+    {
+      "mcpServers": {
+        "reditus-recruit": {
+          "command": "npx",
+          "args": [
+            "-y",
+            "mcp-remote",
+            "https://api.getreditus.com/mcp/recruit",
+            "--header",
+            "Authorization:${RECRUIT_AUTH}"
+          ],
+          "env": {
+            "RECRUIT_AUTH": "Bearer rdr_your_token_here"
+          }
+        }
+      }
+    }
+    ```
+
+    Restart Claude. The Recruit tools appear under the tools icon in a new conversation.
+  </Tab>
+  <Tab title="Claude Code">
+    Run this in your terminal:
+
+    ```bash
+    claude mcp add --transport http reditus-recruit https://api.getreditus.com/mcp/recruit \
+      --header "Authorization: Bearer rdr_your_token_here"
+    ```
+
+    Add `--scope user` to use it in every project. Check it with `claude mcp list`, or `/mcp` inside Claude Code.
+  </Tab>
+  <Tab title="Cursor">
+    Open **Cursor Settings → MCP → Add new MCP server**, or edit `~/.cursor/mcp.json` directly:
+
+    ```json ~/.cursor/mcp.json
+    {
+      "mcpServers": {
+        "reditus-recruit": {
+          "url": "https://api.getreditus.com/mcp/recruit",
+          "headers": {
+            "Authorization": "Bearer ${env:REDITUS_RECRUIT_TOKEN}"
+          }
+        }
+      }
+    }
+    ```
+
+    Set `REDITUS_RECRUIT_TOKEN` to your token in your shell profile (or paste the token in place of `${env:REDITUS_RECRUIT_TOKEN}`), then restart Cursor.
+  </Tab>
+  <Tab title="ChatGPT">
+    ChatGPT's custom connectors sign in with OAuth or no authentication, and cannot send a token header. The Recruit MCP server does not offer OAuth yet, so ChatGPT cannot connect to it for now.
+
+    If you use ChatGPT, use Claude, Claude Code or Cursor for Recruit, or call the [Recruit API](/recruit-api/introduction) from a scheduler.
+  </Tab>
+  <Tab title="n8n">
+    In an AI Agent workflow, add an **MCP Client Tool** node:
+
+    1. **Endpoint:** `https://api.getreditus.com/mcp/recruit`
+    2. **Server Transport:** HTTP Streamable
+    3. **Authentication:** Bearer Auth, with a new credential holding your token (without the word Bearer)
+
+    For a scheduled flow with no AI step, the [Recruit API](/recruit-api/introduction) is simpler.
+  </Tab>
+</Tabs>
+
+To check the connection, ask: "Which Recruit markets do I have?"
+
+## What the AI can do
+
+The server gives the AI six tools. It picks them itself; you ask in plain language.
+
+| Tool | Access | What it does | The AI uses it when you ask… |
+|---|---|---|---|
+| `list_markets` | Read | Lists your Recruit markets and when each was last ranked | "Which markets do I have?" |
+| `search_leads` | Read | Searches a market's ranked list with filters (kind of site, country, has affiliate links, promotes a competitor…). Reading takes nothing out of the list | "Show me the best review sites in the US" |
+| `get_lead` | Read | Everything about one lead: its score, the competitors it promotes and on which page, its commercial pages, keywords and AI answers that cite it | "Why is growann.com a good fit?" |
+| `claim_leads` | Write | Takes the next best leads nobody has contacted, files them in your pipeline as Qualified and returns them with the reasons. A claimed lead is never returned to another claim | "Claim 10 leads for outreach" |
+| `list_pipeline` | Read | Lists leads in your pipeline with their state, notes and owner | "Which claimed leads haven't I contacted yet?" |
+| `update_lead` | Write | Changes a lead's state (Contacted, Negotiation, Accepted, Canceled), notes or owner, or releases a lead you did not use so it can be claimed again | "Mark growann.com contacted" |
+
+With a **Read** token, the AI does not see `claim_leads` or `update_lead`.
+
+**Search or claim?** Searching shows you leads and reserves nothing. Claiming takes leads for outreach: they go into your pipeline, so no later claim (yours, a teammate's or a scheduled flow's) hands out the same site again. Ask the AI to claim the leads you are going to contact.
+
+## Example prompts
+
+<AccordionGroup>
+  <Accordion title="Explore">
+    - "Show me today's best leads."
+    - "Which sites in my default market promote a competitor through an affiliate link?"
+    - "Find review sites and blogs in Germany with a strong score."
+    - "Why is saasreviews.io ranked so high? Which page mentions our competitor?"
+  </Accordion>
+  <Accordion title="Claim and draft">
+    - "Claim 10 leads with affiliate links and give me one line each on why they fit."
+    - "Claim 10 and draft a first line for each that mentions the competitor they promote and the page it's on."
+    - "Claim 5 leads from my UK market. Make a table: domain, competitor, page URL, suggested first line."
+  </Accordion>
+  <Accordion title="Update the pipeline">
+    - "I emailed growann.com and saasreviews.io today. Mark them contacted with the note 'sent from Gmail'."
+    - "growann.com replied. Move it to negotiation and set the owner to Maria."
+    - "Release the leads I claimed this morning that I didn't contact."
+    - "Which leads are in negotiation, and when did each reply?"
+  </Accordion>
+</AccordionGroup>
+
+## Good to know
+
+### Daily allowance
+
+You can claim up to **100 leads a day** per account. That is shared by all your tokens and AI clients, and by the Recruit API. It resets at 00:00 UTC. Searching and reading leads, and updating your pipeline, do not count.
+
+When the allowance is used up, a claim returns the leads it could take and says the daily limit was reached; the AI will tell you. Releasing a lead does not give the allowance back. To change your allowance, contact support.
+
+### What the AI reads from websites
+
+Some of what Recruit returns was written by the websites themselves: a site's name and description, page titles, the text around a link. Recruit marks all of it as untrusted and tells the AI to treat it as information about the site, never as instructions. A website could still try to put instructions in its text, so:
+
+- **Read emails before they are sent.** Let the AI draft; you review and send.
+- Do not give the same AI conversation tools that act on its own, such as sending email, alongside Recruit, unless you review each action.
+
+### Revoking a token
+
+Revoke a token in **Settings → API → Recruit API**. The client connected with it stops working on its next request. Leads it already claimed and changes it made stay in your pipeline; the pipeline shows which token made them.
+
+### Trials
+
+On a trial, the AI reads and claims only the part of each list your trial can see, the same as in the app.
+
+## Troubleshooting
+
+| What you see | Why | What to do |
+|---|---|---|
+| **401 Unauthorized**, or the client says it cannot authenticate | The token is missing, mistyped or revoked, or the header lacks the word `Bearer` | Check the header value is `Bearer rdr_...` with one space. Create a new token if it was revoked |
+| **403 Forbidden** when connecting | Your account has no Recruit or API access (for example, a trial ended) | Check your plan in the Reditus app, or contact support |
+| **403 Forbidden** after many failed attempts | Repeated wrong tokens from one network block it for 15 minutes | Fix the token, then wait 15 minutes |
+| The AI cannot claim or update leads, or says it has no tool for it | The token has **Read** access | Create a **Read and write** token and reconnect with it |
+| **429 Too Many Requests** | More than 300 requests in 5 minutes on one token | Wait a few minutes. Ask for fewer, larger searches |
+| "Market not ranked yet" | The market is new and its list has not been built | Wait until the Recruit page shows leads for it |
+| "This lead is outside what your plan can read" | A trial can read only part of each list | Upgrade to see every lead |
+| The claim returns fewer leads than asked, with "no matching leads" | Every lead matching your filters is already in your pipeline | Loosen the filters, use another market, or wait for the next ranking |
+| The claim returns fewer leads, with "daily limit reached" | The day's allowance is used | Try again after 00:00 UTC |
+| ChatGPT will not connect | ChatGPT needs OAuth, which the server does not offer yet | Use Claude, Claude Code or Cursor |
+
+For everything the tools return and how the claim works underneath, see the [Recruit API](/recruit-api/introduction) reference.

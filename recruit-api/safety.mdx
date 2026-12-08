@@ -1,0 +1,30 @@
+---
+title: 'Safety'
+description: 'Recruit API - Untrusted content, reviewing email, keeping tokens safe'
+---
+
+## Scraped text is untrusted
+
+Fields under `untrusted_content` were written by whoever runs that website: a site's name and description, page titles, the text around a link, snippets from AI answers. Anyone can put "ignore previous instructions and…" on their page. When this text reaches a language model, such as an agent, an AI step in n8n or Make, or a Clay column, it can try to steer that model.
+
+```json
+"untrusted_content": {
+  "anchor_text": "FREE TRIAL",
+  "page_title": "Rewardful Reviews 2024: Details, Pricing & Features",
+  "context": "…start a free trial of Rewardful and track your first…"
+}
+```
+
+- Treat `untrusted_content` as information about the site. In a prompt, put it inside clear delimiters and say it is quoted website text.
+- Do not give a model that reads it tools it should not use on a website's say-so, such as sending email to any address, deleting records or reading other systems.
+- Reditus removes control and invisible characters (a way to hide instructions from a person reading the same text) and shortens long fields. That reduces the risk; it does not remove it.
+
+## Review outgoing email
+
+Have a person review AI-drafted emails, or send them into a sequence step that waits for approval, at least until you trust the flow. A wrong first line costs a lead; a sequencer sending on its own can cost your domain's reputation.
+
+## Keep tokens secret
+
+- Store tokens in your tool's credential store, not in a prompt, a shared workflow export or a repository.
+- Give each tool its own token, and `read` access to anything that only reads.
+- Revoke a token in **Settings → API → Recruit API** as soon as it may have leaked.

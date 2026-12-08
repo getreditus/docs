@@ -1,0 +1,78 @@
+---
+title: 'Scheduled claim to a sequencer'
+description: 'Every weekday, claim new leads, find a contact for each and add them to a campaign'
+---
+
+Every weekday morning, this flow takes 10 new leads, finds a contact at each site and adds them to a sequencer campaign, with the competitor they promote as a personalisation field.
+
+The steps name n8n nodes. In Make, use an HTTP module and an Iterator; in Zapier, Webhooks by Zapier and Looping by Zapier.
+
+**You need:** a Recruit token with `write` access ([Authentication](/recruit-api/authentication)), an enrichment tool (Apollo, Hunter, Clay…) and a sequencer (lemlist, Instantly, Smartlead…).
+
+<Steps>
+  <Step title="Schedule">
+    A **Schedule Trigger** for weekdays at 08:00.
+  </Step>
+  <Step title="Claim">
+    An **HTTP Request** node:
+
+    - Method `POST`, URL `https://api.getreditus.com/api/v1/recruit/leads/claim`
+    - Authentication: a Header Auth credential with name `Authorization` and value `Bearer rdr_...`
+    - Header `Idempotency-Key`: `{{ $execution.id }}`, so a retry of this run returns the same leads instead of claiming more
+    - JSON body:
+
+    ```json
+    { "limit": 10, "filters": { "has_affiliate_links": true, "min_label": "good" } }
+    ```
+
+    Add `"profile_id"` to claim from a market other than your default one ([List markets](/recruit-api/v1/profiles/index)).
+  </Step>
+  <Step title="Stop when there is nothing new">
+    An **If** node on `{{ $json.meta.claimed }}` greater than 0. When it is 0, `meta.reason` says why: `no_matching_leads` or `daily_limit_reached`.
+  </Step>
+  <Step title="One item per lead">
+    A **Split Out** node on `leads`.
+  </Step>
+  <Step title="Pick the personalisation fields">
+    A **Set** node, per lead:
+
+    | Field | Value |
+    |---|---|
+    | `domain` | `{{ $json.domain }}` |
+    | `collaboration_id` | `{{ $json.collaboration_id }}` |
+    | `competitor` | `{{ $json.promotions.find(p => p.is_competitor)?.company.domain }}` |
+    | `review_url` | `{{ $json.promotions.find(p => p.is_competitor)?.page_url }}` |
+    | `site_name` | `{{ $json.untrusted_content.name }}` |
+
+    `site_name` comes from the website itself: use it as a merge field, not inside an AI prompt. See [Safety](/recruit-api/safety).
+  </Step>
+  <Step title="Find a contact">
+    Your enrichment tool's "people at a domain" search (Apollo People Search, Hunter Domain Search, or a Clay table you send rows to), filtered to the roles you write to, such as partnerships, marketing or founder.
+  </Step>
+  <Step title="Release leads with no contact">
+    If no contact was found, an **HTTP Request** to release the lead so a later claim can take it again, and stop this item:
+
+    `DELETE https://api.getreditus.com/api/v1/recruit/collaborations/{{ $json.collaboration_id }}`
+  </Step>
+  <Step title="Add to the sequencer">
+    Your sequencer's "add lead to campaign" node, with `competitor`, `review_url` and `domain` as custom fields your first email uses: `Saw your review of {{competitor}}…`.
+  </Step>
+  <Step title="Mark contacted">
+    An **HTTP Request**: `PUT https://api.getreditus.com/api/v1/recruit/collaborations/{{ $json.collaboration_id }}` with
+
+    ```json
+    { "state": "contacted", "notes": "lemlist: affiliates-q4" }
+    ```
+  </Step>
+</Steps>
+
+## Check it
+
+- Run the flow twice in a row. The second run claims different leads, or none: a claimed lead is never claimed again.
+- In the Reditus app, the leads are in your Recruit pipeline as **Contacted**, each showing "Claimed via API by &lt;token name&gt;".
+
+## When a run fails halfway
+
+Leads claimed by a run that crashed before step 9 stay **qualified**. Re-running the same execution with the same `Idempotency-Key` returns them. Otherwise, a daily `GET /collaborations?state=qualified` finds them for you to work or release.
+
+To have replies move leads to **negotiation** automatically, add the [reply write-back](/recruit-api/recipes/reply-write-back).

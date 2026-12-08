@@ -1,0 +1,52 @@
+---
+title: 'Reply write-back'
+description: 'Move leads in your Recruit pipeline when a prospect replies, bounces or unsubscribes'
+---
+
+When a prospect replies, bounces or unsubscribes in your sequencer, this flow moves the lead in your Recruit pipeline, without anyone opening Reditus.
+
+It updates leads by the domain you emailed, so it works for any lead from Recruit, whether a scheduled flow, Claude or a person claimed it.
+
+**You need:** a Recruit token with `write` access ([Authentication](/recruit-api/authentication)) and a sequencer that sends webhooks (lemlist, Instantly and Smartlead all do).
+
+<Steps>
+  <Step title="Receive the sequencer's events">
+    An n8n **Webhook** trigger. In your sequencer, point its webhooks for **reply received**, **email bounced** and **unsubscribed** at the trigger's URL.
+  </Step>
+  <Step title="Work out the domain">
+    A **Set** node: `domain` is the part of the recipient's email after `@`, for example `{{ $json.email.split('@')[1] }}`.
+
+    For a free-mail address such as gmail.com or outlook.com, that is not the site. Use the domain you stored as a custom field when you added the lead (the [scheduled claim](/recruit-api/recipes/scheduled-claim) stores `domain`).
+  </Step>
+  <Step title="Pick the state">
+    A **Switch** node on the event type:
+
+    | Event | State |
+    |---|---|
+    | Reply received | `negotiation` |
+    | Bounced | `canceled` |
+    | Unsubscribed | `canceled` |
+  </Step>
+  <Step title="Update the lead">
+    An **HTTP Request** node:
+
+    - Method `PUT`, URL `https://api.getreditus.com/api/v1/recruit/collaborations/by_domain/{{ $json.domain }}`
+    - Authentication: a Header Auth credential with name `Authorization` and value `Bearer rdr_...`
+    - JSON body:
+
+    ```json
+    { "state": "negotiation", "notes": "Replied in lemlist on 2026-12-03" }
+    ```
+
+    Case, `www.` and subdomains do not matter: `www.Growann.com` finds `growann.com`.
+  </Step>
+  <Step title="Ignore domains Recruit does not know">
+    A `404` means Recruit has no lead for that domain, for example a reply to a campaign that did not come from Recruit. Set the node's **On Error** to continue, so those do not fail the run.
+  </Step>
+</Steps>
+
+## Check it
+
+Reply to one of your own test emails. In the Reditus app, the lead moves to **Negotiation** in your Recruit pipeline. The change is recorded as a reply, with your token as the actor.
+
+A lead that bounced or unsubscribed is **Canceled**. Canceled leads stay in your pipeline, so no claim hands them out again.
