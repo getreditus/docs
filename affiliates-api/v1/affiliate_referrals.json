@@ -30,6 +30,19 @@
             "schema": { "type": "string", "description": "Filter by sub ID" }
           },
           {
+            "name": "email_eq",
+            "in": "query",
+            "schema": { "type": "string", "description": "Filter by referral email (partial, case-insensitive match)" }
+          },
+          {
+            "name": "program_id_eq",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "description": "Filter by partner program. Use a program id from the List Programs endpoint, or the program_id of a referral"
+            }
+          },
+          {
             "name": "created_at_lt",
             "in": "query",
             "schema": {
@@ -130,6 +143,14 @@
           "attributes": {
             "type": "object",
             "properties": {
+              "program_id": {
+                "type": "string",
+                "description": "Id of the partner program the referral belongs to. Matches the id returned by the List Programs endpoint"
+              },
+              "program_name": {
+                "type": "string",
+                "description": "Name of the company that runs the partner program"
+              },
               "email": { "type": "string" },
               "state": { "type": "string" },
               "sub_id": { "type": "string" },
