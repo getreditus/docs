@@ -238,6 +238,80 @@
           }
         ]
       }
+    },
+    "/v1/partnerships/{id}/change_tier": {
+      "post": {
+        "summary": "Change Partnership Tier",
+        "description": "Moves the affiliate to another of your partner tiers, the same as changing their tier in the Reditus dashboard. Use [List Partner Tiers](/affiliate-program-api/v1/partner_tiers/index) to find the `partner_tier_id`.\n\nThe new tier applies going forward. Its commission percentage is used for referrals that convert after the change, and its commission length for referrals that become paid after the change. Referrals that have already converted keep the commission percentage they converted with, and existing commissions are not changed.\n\nIf you move the affiliate to a **private** tier, they stay on it until you move them again. If you move them to a **public** tier, Reditus can still promote them to a higher public tier when their paid referrals reach that tier's referral threshold.\n\nThe affiliate is not notified of the change.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Reditus id of the partnership"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChangePartnershipTierRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Partnership was moved to the new tier",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PartnershipResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request - No partner_tier_id provided",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseBadRequest"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found - Partnership not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseNotFound"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable - The partner tier does not exist or does not belong to your program",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseUnprocessable"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
     }
   },
   "components": {
@@ -320,6 +394,14 @@
               },
               "referral_link": {
                 "type": "string"
+              },
+              "partner_tier_id": {
+                "type": "string",
+                "description": "Id of the partner tier the affiliate is on"
+              },
+              "tier_name": {
+                "type": "string",
+                "description": "Name of the partner tier the affiliate is on"
               }
             }
           },
@@ -354,6 +436,17 @@
             "type": "string",
             "description": "**required** - Free-text reason for ending the partnership. Kept on the partnership for your team's records and returned in the `termination_reason` attribute.",
             "example": "Partner violated the program terms"
+          }
+        }
+      },
+      "ChangePartnershipTierRequest": {
+        "type": "object",
+        "required": ["partner_tier_id"],
+        "properties": {
+          "partner_tier_id": {
+            "type": "string",
+            "description": "**required** - Id of the partner tier to move the affiliate to. It must be one of your program's tiers.",
+            "example": "3f6c1a52-8d0e-4b7a-9c21-5e4f2b7d9a10"
           }
         }
       },
