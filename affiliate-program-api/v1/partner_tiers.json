@@ -1,0 +1,150 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Reditus API - Partner Tiers",
+    "description": "API specification for reading the partner tiers of your affiliate program in Reditus.",
+    "version": "1.0.0"
+  },
+  "servers": [
+    {
+      "url": "https://api.getreditus.com/api"
+    }
+  ],
+  "paths": {
+    "/v1/partner_tiers": {
+      "get": {
+        "summary": "List Partner Tiers",
+        "description": "Retrieve a paginated list of your affiliate program's partner tiers. Public tiers come first, ordered by referral threshold, followed by private tiers. Pass a tier's `id` to [Change Partnership Tier](/affiliate-program-api/v1/partnerships/change_tier) to move an affiliate to it.",
+        "parameters": [
+          {
+            "name": "page",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "description": "Page number"
+            }
+          },
+          {
+            "name": "per_page",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "maximum": 50,
+              "description": "Records to be displayed per page"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PartnerTierListResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "PartnerTierListResponse": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PartnerTier"
+            }
+          },
+          "meta": {
+            "type": "object",
+            "properties": {
+              "pagination": {
+                "type": "object",
+                "properties": {
+                  "page": {
+                    "type": "integer"
+                  },
+                  "per_page": {
+                    "type": "integer"
+                  },
+                  "has_more": {
+                    "type": "boolean"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "PartnerTier": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "type": {
+            "type": "string",
+            "example": "partner_tier"
+          },
+          "attributes": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "description": "Partner tier id"
+              },
+              "name": {
+                "type": "string",
+                "description": "Tier name"
+              },
+              "public": {
+                "type": "boolean",
+                "description": "Affiliates move between public tiers automatically as their paid referrals reach each tier's referral_count. Private tiers are only assigned by you, in the dashboard or through the API"
+              },
+              "commission_percentage": {
+                "type": "integer",
+                "description": "Percentage of each payment paid to the affiliate as commission"
+              },
+              "commission_length_in_months": {
+                "type": "integer",
+                "description": "How many months commissions are paid for a referral. Not used when is_lifetime is true"
+              },
+              "is_lifetime": {
+                "type": "boolean",
+                "description": "Whether commissions are paid for as long as the referral keeps paying"
+              },
+              "referral_count": {
+                "type": "integer",
+                "description": "Paid-referral threshold for automatic promotion to this tier. Only applies to public tiers"
+              },
+              "created_at": {
+                "type": "integer",
+                "description": "Unix timestamp"
+              },
+              "updated_at": {
+                "type": "integer",
+                "description": "Unix timestamp"
+              }
+            }
+          }
+        }
+      }
+    },
+    "securitySchemes": {
+      "BearerAuth": {
+        "type": "http",
+        "scheme": "bearer"
+      }
+    }
+  }
+}
