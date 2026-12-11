@@ -123,6 +123,69 @@
         "security": [{ "BearerAuth": [] }]
       }
     },
+    "/v1/leads/churn": {
+      "post": {
+        "summary": "Churn Lead",
+        "description": "Marks a lead as churned, so it no longer counts as an active paying customer. Use this when a referred customer cancels their subscription. Identify the lead by your own `lead_uid`, the lead's `lead_email`, or the Reditus `lead_id`. Only `converted` and `paid` leads can be churned. Rewards already earned from the lead are left untouched. If your program rewards recurring payments and the lead pays again within its reward period, sending a new payment marks it as `paid` again, so no history is lost.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChurnLeadRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Lead was marked as churned",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LeadResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request - No identifier provided",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseBadRequest"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found - Lead not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseNotFound"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable - Lead cannot be churned from its current state (it never converted, or is already churned or rejected)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseUnprocessable"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
     "/v1/leads/{id}/reject": {
       "post": {
         "summary": "Reject Lead",
@@ -293,6 +356,24 @@
               "created_at": { "type": "integer" },
               "updated_at": { "type": "integer" }
             }
+          }
+        }
+      },
+      "ChurnLeadRequest": {
+        "type": "object",
+        "description": "Provide at least one identifier. They are matched in order: `lead_uid`, then `lead_id`, then `lead_email`.",
+        "properties": {
+          "lead_uid": {
+            "type": "string",
+            "description": "**required** if `lead_id` / `lead_email` not set - Your internal ID of the lead/user"
+          },
+          "lead_email": {
+            "type": "string",
+            "description": "**required** if `lead_uid` / `lead_id` not set - Email of the lead"
+          },
+          "lead_id": {
+            "type": "string",
+            "description": "**required** if `lead_uid` / `lead_email` not set - Reditus id of the lead"
           }
         }
       },
