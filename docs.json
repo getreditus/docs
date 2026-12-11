@@ -212,6 +212,7 @@
             "pages": [
               "referral-program-api/v1/leads/index",
               "referral-program-api/v1/leads/show",
+              "referral-program-api/v1/leads/churn",
               "referral-program-api/v1/leads/reject",
               "referral-program-api/v1/leads/unreject"
             ]
